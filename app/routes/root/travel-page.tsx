@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { Link, useSearchParams, type LoaderFunctionArgs } from "react-router";
-import { getAllUsers, getUser } from "~/appwrite/auth";
 import { PagerComponent } from "@syncfusion/ej2-react-grids";
 import { ButtonComponent } from "@syncfusion/ej2-react-buttons";
 
 import { Header, TripCard } from "~/components";
-import { getAllTrips } from "~/appwrite/trips";
+import { getAllTrips } from "~/lib/trips/service";
+import { getUser } from "~/lib/auth/service";
 import { cn, parseTripData } from "~/lib/utils";
 import type { Route } from "./+types/travel-page";
 import { footers } from "~/constants";
@@ -20,15 +20,31 @@ export async function clientLoader({ request }: LoaderFunctionArgs) {
   const [user, trips] = await Promise.all([
     getUser(),
     getAllTrips(limit, offset),
-    getAllUsers(4, 0),
   ]);
 
   return {
     user,
-    allTrips: trips.allTrips.map(({ $id, tripDetail, imageUrls }) => ({
-      id: $id,
-      ...parseTripData(tripDetail),
-      imageUrls: imageUrls ?? [],
+    allTrips: trips.allTrips.map((trip) => ({
+      id: trip._id,
+      name: trip.title, // Map title to name for TripCard
+      description: trip.description || "",
+      estimatedPrice: trip.budget ? `$${trip.budget}` : "$0",
+      duration: trip.itinerary ? trip.itinerary.length : 1,
+      budget: trip.budget ? `$${trip.budget}` : "$0",
+      travelStyle: "Adventure", // Default value - could be enhanced later
+      interests: "Sightseeing", // Default value - could be enhanced later
+      groupType: "Solo", // Default value - could be enhanced later
+      country: trip.destination,
+      imageUrls: trip.images || ["/assets/images/sample.jpeg"], // Fallback image
+      itinerary: trip.itinerary || [],
+      bestTimeToVisit: ["Any time"], // Default value
+      weatherInfo: ["Check local weather"], // Default value
+      location: {
+        city: trip.destination,
+        coordinates: [0, 0] as [number, number], // Default coordinates
+        openStreetMap: "",
+      },
+      payment_link: "",
     })),
     total: trips.total,
   };
@@ -122,14 +138,31 @@ const TravelPage = ({ loaderData }: Route.ComponentProps) => {
               </p>
             </article>
 
-            <Link to="#trips">
-              <ButtonComponent
-                type="button"
-                className="button-class !h-11 !w-full md:!w-[240px]"
-              >
-                <span className="p-16-semibold text-white">Get Started</span>
-              </ButtonComponent>
-            </Link>
+            <ButtonComponent
+              type="button"
+              className="button-class !h-11 !w-full md:!w-[240px]"
+              onClick={() => {
+                const tripsSection = document.getElementById("trips");
+                if (tripsSection) {
+                  // More robust scrolling approach
+                  tripsSection.scrollIntoView({ 
+                    behavior: "smooth",
+                    block: "start",
+                    inline: "nearest"
+                  });
+                  
+                  // Alternative approach if scrollIntoView doesn't work
+                  setTimeout(() => {
+                    window.scrollTo({
+                      top: tripsSection.offsetTop - 80, // Adjust for fixed header if needed
+                      behavior: "smooth"
+                    });
+                  }, 100);
+                }
+              }}
+            >
+              <span className="p-16-semibold text-white">Get Started</span>
+            </ButtonComponent>
           </section>
         </div>
       </section>

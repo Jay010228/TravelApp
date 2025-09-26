@@ -6,7 +6,7 @@
   <br />
   <div>
     <img alt="Static Badge" src="https://img.shields.io/badge/React-4c84f3?style=for-the-badge&logo=react&logoColor=white">
-    <img alt="Static Badge" src="https://img.shields.io/badge/Appwrite-f05695?style=for-the-badge&logo=appwrite&logoColor=white">
+    <img alt="Static Badge" src="https://img.shields.io/badge/MongoDB-47A248?style=for-the-badge&logo=mongodb&logoColor=white">
     <img alt="Static Badge" src="https://img.shields.io/badge/Syncfusion-181758?style=for-the-badge&logoColor=white">
     <img src="https://img.shields.io/badge/-Tailwind_CSS-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" />
   </div>
@@ -47,7 +47,7 @@ If you're getting started and need assistance or face any bugs, join our active 
 
 - Syncfusion
 - React Router v7 (framework mode)
-- Appwrite
+- MongoDB
 - Tailwind CSS
 - Vite
 - React 19
@@ -109,23 +109,19 @@ Create a new file named `.env` in the root of your project and add the following
 
 ```env
 VITE_SYNCFUSION_LICENSE_KEY="syncfusion license key"
-VITE_APPWRITE_PROJECT_ID="appwrite project id"
-VITE_APPWRITE_API_ENDPOINT="appwrite api endpoint"
-VITE_APPWRITE_API_KEY="appwrite api key"
-VITE_APPWRITE_DATABASE_ID="appwrite database id"
-VITE_APPWRITE_USERS_COLLECTION_ID="appwrite users collection id"
-VITE_APPWRITE_ITINERARY_COLLECTION_ID="appwrite itinerary collection id"
 VITE_BASE_URL="http://localhost:5173"
 STRIPE_SECRET_KEY="stripe secret key"
 GEMINI_API_KEY="gemini api key"
 UNSPLASH_ACCESS_KEY="unsplash access key"
+JWT_SECRET="your jwt secret"
+MONGODB_URI="your mongodb connection string"
 ```
 
 ### Replace the placeholder values with your actual credentials.
 
 **[Syncfusion](https://www.syncfusion.com/)**
 
-**[Appwrite](https://appwrite.io/)**
+**[MongoDB](https://www.mongodb.com/)**
 
 **[Gemini AI](https://aistudio.google.com/)**
 

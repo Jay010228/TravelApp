@@ -15,6 +15,13 @@ export default [
   ]),
   route("sign-in", "routes/root/sign-in.tsx"),
   route("api/create-trip", "routes/api/create-trip.ts"),
+  route("api/register", "routes/api/register.ts"),
+  route("api/login", "routes/api/login.ts"),
+  route("api/profile", "routes/api/profile.ts"),
+  route("api/users", "routes/api/users.ts"),
+  route("api/users/:id", "routes/api/users.$id.ts"), // Add this line
+  route("api/trips", "routes/api/trips.ts"),
+  route("api/trips/:id", "routes/api/trips.$id.ts"),
   layout("routes/root/page-layout.tsx", [
     index("routes/root/travel-page.tsx"),
     route("travel/:tripId", "routes/root/travel-detail.tsx"),

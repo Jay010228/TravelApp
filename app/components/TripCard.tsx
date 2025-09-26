@@ -1,4 +1,4 @@
-import { Link, useLocation } from "react-router";
+import { Link } from "react-router";
 
 import { cn, getFirstWord } from "~/lib/utils";
 import {
@@ -15,14 +15,9 @@ const TripCard = ({
   tags,
   price,
 }: TripCardProps) => {
-  const path = useLocation();
   return (
     <Link
-      to={
-        path.pathname === "/" || path.pathname.startsWith("/travel")
-          ? `/travel/${id}`
-          : `/trips/${id}`
-      }
+      to={`/travel/${id}`}
       className="trip-card"
     >
       <img src={imageUrl} alt={name} />

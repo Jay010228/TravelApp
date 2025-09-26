@@ -1,4 +1,4 @@
-import { Link, type LoaderFunctionArgs } from "react-router";
+import { Link, useNavigate, type LoaderFunctionArgs } from "react-router";
 import {
   ButtonComponent,
   ChipDirective,
@@ -6,7 +6,7 @@ import {
   ChipsDirective,
 } from "@syncfusion/ej2-react-buttons";
 
-import { getAllTrips, getTripById } from "~/appwrite/trips";
+import { getAllTrips, getTripById } from "~/lib/trips/service";
 import type { Route } from "./+types/travel-detail";
 import { cn, getFirstWord, parseTripData } from "~/lib/utils";
 import { InfoPill, TripCard } from "~/components";
@@ -22,28 +22,73 @@ export async function loader({ params }: LoaderFunctionArgs) {
   const tripId = params.tripId;
   if (!tripId) throw new Error("Trip ID is required");
 
-  const [trip, trips] = await Promise.all([
-    getTripById(tripId),
-    getAllTrips(4, 0),
-  ]);
+  try {
+    const trip = await getTripById(tripId);
+    
+    if (!trip) {
+      throw new Error("Trip not found");
+    }
 
-  return {
-    trip,
-    allTrips: trips.allTrips.map(({ $id, tripDetail, imageUrls }) => ({
-      id: $id,
-      ...parseTripData(tripDetail),
-      imageUrls: imageUrls ?? [],
-    })),
-  };
+    return {
+      trip: {
+        id: trip._id,
+        name: trip.title,
+        description: trip.description || "",
+        estimatedPrice: trip.budget ? `$${trip.budget}` : "$0",
+        duration: trip.itinerary ? trip.itinerary.length : 1,
+        budget: trip.budget ? `$${trip.budget}` : "$0",
+        travelStyle: "Adventure",
+        interests: "Sightseeing",
+        groupType: "Solo",
+        country: trip.destination,
+        imageUrls: trip.images || ["/assets/images/sample.jpeg"],
+        itinerary: trip.itinerary || [],
+        bestTimeToVisit: ["Any time"],
+        weatherInfo: ["Check local weather"],
+        location: {
+          city: trip.destination,
+          coordinates: [0, 0] as [number, number],
+          openStreetMap: "",
+        },
+        payment_link: "",
+      }
+    };
+  } catch (error) {
+    console.error("Error loading trip:", error);
+    throw new Response("Trip not found", { status: 404 });
+  }
 }
 
 const TravelDetail = ({ loaderData }: Route.ComponentProps) => {
-  const imageUrls = loaderData?.trip?.imageUrls || [];
+  const navigate = useNavigate();
+  
+  // Handle case where trip data is not available
+  if (!loaderData?.trip) {
+    return (
+      <main className="travel-detail pt-40 wrapper">
+        <div className="travel-div">
+          <button 
+            onClick={() => navigate(-1)} 
+            className="back-link"
+          >
+            <img src="/assets/icons/arrow-left.svg" alt="back icon" />
+            <span>Go back</span>
+          </button>
+          
+          <section className="container wrapper-md">
+            <h1 className="p-40-semibold text-dark-100">Trip Not Found</h1>
+            <p>The requested trip could not be found.</p>
+          </section>
+        </div>
+      </main>
+    );
+  }
 
-  const tripData = parseTripData(loaderData?.trip?.tripDetail);
+  const imageUrls = loaderData.trip.imageUrls || [];
+  const tripData = loaderData.trip;
 
-  const paymentLink = loaderData?.trip?.payment_link;
   const {
+    id,
     name,
     duration,
     itinerary,
@@ -56,8 +101,7 @@ const TravelDetail = ({ loaderData }: Route.ComponentProps) => {
     bestTimeToVisit,
     weatherInfo,
     country,
-  } = tripData || {};
-  const allTrips = loaderData.allTrips as Trip[] | [];
+  } = tripData;
 
   const pillItems = [
     { text: travelStyle, bg: "!bg-pink-50 !text-pink-500" },
@@ -74,10 +118,13 @@ const TravelDetail = ({ loaderData }: Route.ComponentProps) => {
   return (
     <main className="travel-detail pt-40 wrapper">
       <div className="travel-div">
-        <Link to="/" className="back-link">
+        <button 
+          onClick={() => navigate(-1)} 
+          className="back-link"
+        >
           <img src="/assets/icons/arrow-left.svg" alt="back icon" />
           <span>Go back</span>
-        </Link>
+        </button>
 
         <section className="container wrapper-md">
           <header>
@@ -93,7 +140,7 @@ const TravelDetail = ({ loaderData }: Route.ComponentProps) => {
                 text={
                   itinerary
                     ?.slice(0, 2)
-                    .map((item) => item.location)
+                    .map((item: any) => item.location)
                     .join(", ") || ""
                 }
                 image="/assets/icons/location-mark.svg"
@@ -106,7 +153,7 @@ const TravelDetail = ({ loaderData }: Route.ComponentProps) => {
               <img
                 key={idx}
                 src={url}
-                alt="trip"
+                alt={`Trip image ${idx + 1}`}
                 className={cn(
                   "w-full rounded-xl object-cover",
                   idx === 0
@@ -209,9 +256,12 @@ const TravelDetail = ({ loaderData }: Route.ComponentProps) => {
             </section>
           ))}
 
-          <a href={paymentLink} className="flex">
+          <button 
+            onClick={() => alert("Payment functionality would be implemented here")}
+            className="flex"
+          >
             <ButtonComponent
-              type="submit"
+              type="button"
               className="button-class !h-12 !w-full"
             >
               <span className="p-16-semibold text-white">
@@ -219,27 +269,9 @@ const TravelDetail = ({ loaderData }: Route.ComponentProps) => {
               </span>
               <span className="price-pill">{estimatedPrice}</span>
             </ButtonComponent>
-          </a>
+          </button>
         </section>
       </div>
-
-      <section className="flex flex-col gap-6">
-        <h2 className="p-24-semibold text-dark-100">Popular Trips</h2>
-
-        <div className="trip-grid">
-          {allTrips.map((trip) => (
-            <TripCard
-              key={trip.id}
-              id={trip.id}
-              name={trip.name}
-              imageUrl={trip.imageUrls[0]}
-              location={trip.itinerary?.[0]?.location ?? ""}
-              tags={[trip.interests, trip.travelStyle]}
-              price={trip.estimatedPrice}
-            />
-          ))}
-        </div>
-      </section>
     </main>
   );
 };

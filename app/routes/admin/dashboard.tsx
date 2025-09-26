@@ -8,6 +8,7 @@ import {
   DataLabel,
   ColumnSeries,
   SplineAreaSeries,
+  Legend, // Add Legend module
 } from "@syncfusion/ej2-react-charts";
 import {
   ColumnDirective,
@@ -16,14 +17,14 @@ import {
 } from "@syncfusion/ej2-react-grids";
 
 import type { Route } from "./+types/dashboard";
-import { getAllUsers, getUser } from "~/appwrite/auth";
+import { getAllUsers, getUser } from "~/lib/auth/service";
 import { Header, StatsCard, TripCard } from "~/components";
-import {
-  getTripsByTravelStyle,
-  getUserGrowthPerDay,
+import { getAllTrips } from "~/lib/trips/service";
+import { 
   getUsersAndTripsStats,
-} from "~/appwrite/dashboard";
-import { getAllTrips } from "~/appwrite/trips";
+  getUserGrowthPerDay,
+  getTripsByTravelStyle
+} from "~/lib/dashboard/service";
 import { parseTripData } from "~/lib/utils";
 import { tripXAxis, tripyAxis, userXAxis, useryAxis } from "~/constants";
 
@@ -44,20 +45,38 @@ export async function clientLoader() {
     getAllUsers(4, 0),
   ]);
 
-  const allTrips = trips.allTrips.map((trip) => {
-    const tripData = parseTripData(trip.tripDetail);
+  const allTrips = trips.allTrips.map((trip: any) => {
     return {
-      id: trip.$id,
-      ...tripData,
-      imageUrls: trip.imageUrls ?? [],
+      id: trip._id,
+      name: trip.title,
+      description: trip.description || "",
+      estimatedPrice: trip.budget ? `$${trip.budget}` : "$0",
+      duration: trip.itinerary ? trip.itinerary.length : 1,
+      budget: trip.budget ? `$${trip.budget}` : "$0",
+      travelStyle: "Adventure",
+      interests: "Sightseeing",
+      groupType: "Solo",
+      country: trip.destination,
+      imageUrls: trip.images || ["/assets/images/sample.jpeg"],
+      itinerary: trip.itinerary || [],
+      bestTimeToVisit: ["Any time"],
+      weatherInfo: ["Check local weather"],
+      location: {
+        city: trip.destination,
+        coordinates: [0, 0] as [number, number],
+        openStreetMap: "",
+      },
+      payment_link: "",
     };
   });
 
-  const mappedUsers: UsersItineraryCount[] = allUsers.users.map((user) => ({
-    imageUrl: user.imageUrl,
-    name: user.name,
-    count: user.itineraryCount,
-  }));
+  const mappedUsers: UsersItineraryCount[] = allUsers.users.map(
+    (user: any) => ({
+      imageUrl: user.imageUrl,
+      name: user.name,
+      count: user.itineraryCount,
+    })
+  );
 
   return {
     user,
@@ -81,7 +100,7 @@ const Dashboard = ({ loaderData }: Route.ComponentProps) => {
   const { dashboardStats, allTrips, userGrowth, tripsByTravelStyle, allUsers } =
     loaderData;
 
-  const trips = allTrips.map((trip) => ({
+  const trips = allTrips.map((trip: any) => ({
     imageUrl: trip.imageUrls[0],
     name: trip.name,
     interest: trip.interests,
@@ -136,7 +155,7 @@ const Dashboard = ({ loaderData }: Route.ComponentProps) => {
         <section className="container">
           <h1 className="text-xl font-semibold text-dark-100">Trips</h1>
           <div className="trip-grid">
-            {allTrips.map((trip) => (
+            {allTrips.map((trip: any) => (
               <TripCard
                 key={trip.id}
                 id={trip.id}
@@ -157,6 +176,7 @@ const Dashboard = ({ loaderData }: Route.ComponentProps) => {
             primaryYAxis={useryAxis}
             title="User Growth"
             tooltip={{ enable: true }}
+            legendSettings={{ visible: true }} // Add legend settings
           >
             <Inject
               services={[
@@ -165,6 +185,7 @@ const Dashboard = ({ loaderData }: Route.ComponentProps) => {
                 Category,
                 DataLabel,
                 Tooltip,
+                Legend, // Include Legend in services
               ]}
             />
 
@@ -197,8 +218,9 @@ const Dashboard = ({ loaderData }: Route.ComponentProps) => {
             primaryYAxis={tripyAxis}
             title="Trip Trends"
             tooltip={{ enable: true }}
+            legendSettings={{ visible: true }} // Add legend settings
           >
-            <Inject services={[ColumnSeries, Category, DataLabel, Tooltip]} />
+            <Inject services={[ColumnSeries, Category, DataLabel, Tooltip, Legend]} /> {/* Include Legend */}
 
             <SeriesCollectionDirective>
               <SeriesDirective

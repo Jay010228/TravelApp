@@ -1,19 +1,22 @@
 import { Outlet, redirect } from "react-router";
 import { SidebarComponent } from "@syncfusion/ej2-react-navigations";
 
-import { getExistingUser, storeUserData } from "~/appwrite/auth";
-import { account } from "~/appwrite/client";
+import { getCurrentUser } from "~/lib/auth/service";
 import { MobileSidebar, NavItems } from "~/components";
 
 export async function clientLoader() {
   try {
-    const user = await account.get();
-    if (!user?.$id) return redirect("/sign-in");
+    const user = await getCurrentUser();
+    if (!user) return redirect("/sign-in");
 
-    const existingUser = await getExistingUser(user.$id);
-    if (existingUser?.status === "user") return redirect("/");
+    // Restrict to admin users only
+    if (user.status !== "admin") {
+      // Provide a more informative redirect
+      console.log("User is not admin, redirecting to home");
+      return redirect("/");
+    }
 
-    return existingUser?.$id ? existingUser : await storeUserData();
+    return user;
   } catch (error) {
     console.error("Error in clientLoader:", error);
     return redirect("/sign-in");

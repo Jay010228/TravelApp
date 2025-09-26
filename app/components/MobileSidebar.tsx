@@ -6,7 +6,9 @@ const MobileSidebar = () => {
   let sidebarObj: SidebarComponent;
 
   const buttonClick = () => {
-    sidebarObj.toggle();
+    if (sidebarObj) {
+      sidebarObj.toggle();
+    }
   };
 
   return (
@@ -28,13 +30,9 @@ const MobileSidebar = () => {
       </header>
 
       <SidebarComponent
-        width={270}
         // @ts-ignore
         ref={(Sidebar) => (sidebarObj = Sidebar as SidebarComponent)}
-        created={() => sidebarObj.hide()}
-        closeOnDocumentClick={true}
-        showBackdrop={true}
-        type="over"
+        style={{ width: "270px" }}
       >
         <NavItems handleClick={buttonClick} />
       </SidebarComponent>

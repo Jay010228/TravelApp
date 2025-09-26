@@ -1,4 +1,4 @@
-import { getAllTrips } from "~/appwrite/trips";
+import { getAllTrips } from "~/lib/trips/service";
 import { Header, TripCard } from "~/components";
 import { parseTripData } from "~/lib/utils";
 import type { Route } from "./+types/trips";
@@ -23,10 +23,27 @@ export async function loader({ request }: LoaderFunctionArgs) {
   const { allTrips, total } = await getAllTrips(limit, offset);
 
   return {
-    trips: allTrips.map(({ $id, tripDetail, imageUrls }) => ({
-      id: $id,
-      ...parseTripData(tripDetail),
-      imageUrls: imageUrls ?? [],
+    trips: allTrips.map((trip) => ({
+      id: trip._id,
+      name: trip.title,
+      description: trip.description || "",
+      estimatedPrice: trip.budget ? `$${trip.budget}` : "$0",
+      duration: trip.itinerary ? trip.itinerary.length : 1,
+      budget: trip.budget ? `$${trip.budget}` : "$0",
+      travelStyle: "Adventure",
+      interests: "Sightseeing",
+      groupType: "Solo",
+      country: trip.destination,
+      imageUrls: trip.images || ["/assets/images/sample.jpeg"],
+      itinerary: trip.itinerary || [],
+      bestTimeToVisit: ["Any time"],
+      weatherInfo: ["Check local weather"],
+      location: {
+        city: trip.destination,
+        coordinates: [0, 0] as [number, number],
+        openStreetMap: "",
+      },
+      payment_link: "",
     })),
     total,
   };

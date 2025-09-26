@@ -5,7 +5,7 @@ import {
   useNavigate,
   useParams,
 } from "react-router";
-import { logoutUser } from "~/appwrite/auth";
+import { logoutUser } from "~/lib/auth/service";
 import { cn } from "~/lib/utils";
 
 const RootNavbar = () => {
@@ -15,8 +15,14 @@ const RootNavbar = () => {
   const navigate = useNavigate();
 
   const handleLogout = async () => {
-    await logoutUser();
-    navigate("/sign-in");
+    try {
+      await logoutUser();
+      navigate("/sign-in");
+    } catch (error) {
+      console.error("Logout failed:", error);
+      // Even if logout fails, redirect to sign-in
+      navigate("/sign-in");
+    }
   };
 
   return (
@@ -39,7 +45,7 @@ const RootNavbar = () => {
         </Link>
 
         <aside>
-          {user.status === "admin" && (
+          {user && user.status === "admin" ? (
             <Link
               to="/dashboard"
               className={cn("text-base font-normal text-white", {
@@ -48,7 +54,15 @@ const RootNavbar = () => {
             >
               Admin Panel
             </Link>
-          )}
+          ) : user ? (
+            <span 
+              className="text-base font-normal text-white cursor-pointer"
+              onClick={() => alert("Contact administrator to request admin access")}
+              title="Contact administrator to request admin access"
+            >
+              Request Admin Access
+            </span>
+          ) : null}
 
           <img src={user?.imageUrl || "/assets/images/david.webp"} alt="user" />
 

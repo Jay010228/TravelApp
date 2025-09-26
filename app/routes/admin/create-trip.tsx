@@ -12,7 +12,7 @@ import { Header } from "~/components";
 import { comboBoxItems, selectItems } from "~/constants";
 import { world_map } from "~/constants/world_map";
 import type { Route } from "./+types/create-trip";
-import { account } from "~/appwrite/client";
+import { getCurrentUser } from "~/lib/auth/service";
 import { cn, formatKey } from "~/lib/utils";
 
 export function meta() {
@@ -23,15 +23,57 @@ export function meta() {
 }
 
 export async function loader() {
-  const response = await fetch("https://restcountries.com/v3.1/all");
-  const data = await response.json();
+  try {
+    // Use a more reliable endpoint with better error handling
+    const response = await fetch("https://restcountries.com/v3.1/all?fields=name,flags,latlng,maps");
+    
+    if (!response.ok) {
+      console.error("Failed to fetch countries:", response.status);
+      // Return a fallback list of countries
+      return [
+        { name: "United States", value: "United States", flag: "🇺🇸" },
+        { name: "United Kingdom", value: "United Kingdom", flag: "🇬🇧" },
+        { name: "France", value: "France", flag: "🇫🇷" },
+        { name: "Germany", value: "Germany", flag: "🇩🇪" },
+        { name: "Japan", value: "Japan", flag: "🇯🇵" },
+        { name: "Australia", value: "Australia", flag: "🇦🇺" },
+        { name: "Canada", value: "Canada", flag: "🇨🇦" },
+        { name: "Italy", value: "Italy", flag: "🇮🇹" },
+        { name: "Spain", value: "Spain", flag: "🇪🇸" },
+        { name: "Brazil", value: "Brazil", flag: "🇧🇷" },
+      ];
+    }
 
-  return data.map((country: any) => ({
-    name: country.flag + country.name.common,
-    coordinates: country.latlng,
-    value: country.name.common,
-    openStreetMap: country.maps?.openStreetMaps,
-  })) as Country[];
+    const data = await response.json();
+
+    // Ensure data is an array before mapping
+    if (!Array.isArray(data)) {
+      console.error("Countries API returned non-array data:", data);
+      return [];
+    }
+
+    return data.map((country: any) => ({
+      name: (country.flags?.emoji || "") + " " + (country.name?.common || country.name),
+      coordinates: country.latlng || [0, 0],
+      value: country.name?.common || country.name,
+      openStreetMap: country.maps?.openStreetMaps || "",
+    })) as Country[];
+  } catch (error) {
+    console.error("Error fetching countries:", error);
+    // Return a fallback list of countries
+    return [
+      { name: "United States", value: "United States", flag: "🇺🇸" },
+      { name: "United Kingdom", value: "United Kingdom", flag: "🇬🇧" },
+      { name: "France", value: "France", flag: "🇫🇷" },
+      { name: "Germany", value: "Germany", flag: "🇩🇪" },
+      { name: "Japan", value: "Japan", flag: "🇯🇵" },
+      { name: "Australia", value: "Australia", flag: "🇦🇺" },
+      { name: "Canada", value: "Canada", flag: "🇨🇦" },
+      { name: "Italy", value: "Italy", flag: "🇮🇹" },
+      { name: "Spain", value: "Spain", flag: "🇪🇸" },
+      { name: "Brazil", value: "Brazil", flag: "🇧🇷" },
+    ];
+  }
 }
 
 const CreateTrip = ({ loaderData }: Route.ComponentProps) => {
@@ -56,6 +98,7 @@ const CreateTrip = ({ loaderData }: Route.ComponentProps) => {
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setLoading(true);
+    setError(null);
 
     if (
       !formData.country ||
@@ -74,17 +117,24 @@ const CreateTrip = ({ loaderData }: Route.ComponentProps) => {
       return;
     }
 
-    const user = await account.get();
-    if (!user.$id) {
-      console.error("User not authenticated");
-      setLoading(false);
-      return;
-    }
-
     try {
+      const user = await getCurrentUser();
+      if (!user) {
+        throw new Error("User not authenticated");
+      }
+
+      // Get token for API request
+      const token = localStorage.getItem("travel_app_token");
+      if (!token) {
+        throw new Error("Authentication token not found");
+      }
+
       const response = await fetch("/api/create-trip", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}` // Include the auth token
+        },
         body: JSON.stringify({
           country: formData.country,
           numberOfDays: formData.duration,
@@ -92,16 +142,26 @@ const CreateTrip = ({ loaderData }: Route.ComponentProps) => {
           interests: formData.interest,
           budget: formData.budget,
           groupType: formData.groupType,
-          userId: user.$id,
+          userId: user.id,
         }),
       });
 
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error || `Failed to generate itinerary: ${response.status}`);
+      }
+
       const result: CreateTripResponse = await response.json();
 
-      if (result?.id) navigate(`/trips/${result.id}`);
-      else console.error("Failed to generate itinerary");
-    } catch (error) {
+      if (result?.id) {
+        // Navigate to the newly created trip
+        navigate(`/trips/${result.id}`);
+      } else {
+        throw new Error("Failed to generate itinerary");
+      }
+    } catch (error: any) {
       console.error("Error generating itinerary:", error);
+      setError(error.message || "Failed to generate itinerary. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -166,6 +226,9 @@ const CreateTrip = ({ loaderData }: Route.ComponentProps) => {
             <input
               id="duration"
               name="duration"
+              type="number"
+              min="1"
+              max="10"
               onChange={(e) => handleChange("duration", Number(e.target.value))}
               placeholder="Enter number of days (e.g., 5, 12)"
               className="form-input placeholder:text-gray-100"
@@ -234,7 +297,7 @@ const CreateTrip = ({ loaderData }: Route.ComponentProps) => {
             >
               <img
                 src={`/assets/icons/${loading ? "loader.svg" : "magic-star.svg"}`}
-                alt="magic star"
+                alt="action icon"
                 className={cn("size-5", { "animate-spin": loading })}
               />
               <span className="p-16-semibold text-white">

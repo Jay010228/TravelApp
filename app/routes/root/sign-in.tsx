@@ -1,10 +1,9 @@
-import type { Route } from "./+types/sign-in";
 import { ButtonComponent } from "@syncfusion/ej2-react-buttons";
-import { Link, redirect } from "react-router";
-import { loginWithGoogle } from "~/appwrite/auth";
-import { account } from "~/appwrite/client";
+import { Link, redirect, useNavigate } from "react-router";
+import { loginWithEmail, createAccount, getToken } from "~/lib/auth/service";
+import { useState, useEffect } from "react";
 
-export function meta({}: Route.MetaArgs) {
+export function meta() {
   return [
     { title: "Sign In" },
     { name: "description", content: "Sign in to Explore the app" },
@@ -13,21 +12,54 @@ export function meta({}: Route.MetaArgs) {
 
 export async function clientLoader() {
   try {
-    const user = await account.get();
-    if (user.$id) return redirect("/");
+    const token = getToken();
+    if (token) return redirect("/");
   } catch (error) {
-    console.error("Error fetching user:", error);
+    console.error("Error checking authentication:", error);
   }
   return null;
 }
 
 const SignIn = () => {
-  const handleSignIn = async () => {
+  const navigate = useNavigate();
+  const [isLogin, setIsLogin] = useState(true);
+  const [formData, setFormData] = useState({
+    email: "",
+    password: "",
+    name: "",
+    role: "user", // Add role field with default value
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError("");
+
     try {
-      await loginWithGoogle();
-    } catch (error) {
-      console.error("Sign in failed:", error);
+      if (isLogin) {
+        await loginWithEmail(formData.email, formData.password);
+      } else {
+        // Pass role when creating account
+        await createAccount(formData.email, formData.password, formData.name, formData.role);
+      }
+      // Redirect to home page after successful authentication
+      navigate("/");
+    } catch (error: any) {
+      console.error("Authentication error:", error);
+      setError(error.message || "Authentication failed. Please try again.");
+    } finally {
+      setLoading(false);
     }
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+    const { name, value } = e.target;
+    setFormData({
+      ...formData,
+      [name]: value,
+    });
   };
 
   return (
@@ -48,31 +80,107 @@ const SignIn = () => {
 
           <article>
             <h2 className="p-28-semibold text-dark-100 text-center">
-              Start Your Travel Journey
+              {isLogin ? "Welcome Back!" : "Start Your Travel Journey"}
             </h2>
 
             <p className="p-18-regular text-center text-gray-100 !leading-7">
-              Sign in with Google to explore AI-generated itineraries, trending
-              destinations, and much more
+              {isLogin
+                ? "Sign in to explore AI-generated itineraries and trending destinations"
+                : "Create an account to explore AI-generated itineraries, trending destinations, and much more"}
             </p>
           </article>
 
-          <ButtonComponent
-            type="button"
-            iconCss="e-search-icon"
-            className="button-class !h-11 !w-full"
-            onClick={handleSignIn}
-          >
-            <img
-              src="/assets/icons/google.svg"
-              alt="google"
-              className="size-5"
+          <form onSubmit={handleSubmit} className="space-y-4">
+            {!isLogin && (
+              <input
+                type="text"
+                name="name"
+                placeholder="Full Name"
+                value={formData.name}
+                onChange={handleInputChange}
+                required
+                className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+              />
+            )}
+
+            <input
+              type="email"
+              name="email"
+              placeholder="Email Address"
+              value={formData.email}
+              onChange={handleInputChange}
+              required
+              className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
 
-            <span className="p-18-semibold text-white">
-              Sign in with Google
-            </span>
-          </ButtonComponent>
+            <input
+              type="password"
+              name="password"
+              placeholder="Password"
+              value={formData.password}
+              onChange={handleInputChange}
+              required
+              minLength={6}
+              className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+
+            {!isLogin && (
+              <div className="flex flex-col space-y-2">
+                <label htmlFor="role" className="text-gray-700 font-medium">
+                  Account Type
+                </label>
+                <select
+                  id="role"
+                  name="role"
+                  value={formData.role}
+                  onChange={handleInputChange}
+                  className="w-full p-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="user">Regular User</option>
+                  <option value="admin">Administrator</option>
+                </select>
+                <p className="text-sm text-gray-500">
+                  Note: Admin accounts require approval from existing administrators.
+                </p>
+              </div>
+            )}
+
+            {error && (
+              <p className="text-red-500 text-sm text-center">{error}</p>
+            )}
+
+            <ButtonComponent
+              type="submit"
+              className="button-class !h-11 !w-full"
+              disabled={loading}
+            >
+              <span className="p-18-semibold text-white">
+                {loading
+                  ? isLogin
+                    ? "Signing In..."
+                    : "Creating Account..."
+                  : isLogin
+                    ? "Sign In"
+                    : "Create Account"}
+              </span>
+            </ButtonComponent>
+          </form>
+
+          <div className="text-center mt-4">
+            <button
+              type="button"
+              onClick={() => {
+                setIsLogin(!isLogin);
+                setError("");
+                setFormData({ email: "", password: "", name: "", role: "user" });
+              }}
+              className="p-16-regular text-gray-600 hover:text-blue-500 underline"
+            >
+              {isLogin
+                ? "Don't have an account? Create one"
+                : "Already have an account? Sign in"}
+            </button>
+          </div>
         </div>
       </section>
     </main>
